@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>اليوم</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E☀️%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%231f7a5c'/%3E%3Ctext x='50' y='72' font-size='64' text-anchor='middle'%3E☀️%3C/text%3E%3C/svg%3E">
 <meta name="claude:search" content="صفحة يومية عربية موحّدة تجمع أوقات الصلاة والعداد للصلاة القادمة، وأهم ثلاث مهام لليوم، وتتبّع العادات (ماء، رياضة، قراءة، أذكار)، وتسجيل المصروف اليومي، وملاحظة مسائية. تصميم بسيط يدعم الوضع الداكن، يشبه تطبيقات الـ daily planner.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
@@ -25,7 +27,8 @@ textarea{resize:vertical;min-height:70px}
 @media(min-width:680px){.grid{grid-template-columns:1fr 1fr}.full{grid-column:1/-1}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .card h2{font-size:16px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
-.next{background:var(--acc);color:#fff;border:0}
+.next{background:var(--acc);color:#fff;border:0;position:relative;overflow:hidden}
+.skyline{position:absolute;left:10px;top:34px;width:150px;opacity:.22;pointer-events:none}
 .next .big{font-size:34px;font-weight:700;direction:ltr;text-align:right}
 .next small{opacity:.9}
 .times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
@@ -75,6 +78,7 @@ textarea{resize:vertical;min-height:70px}
 
 <div class="grid">
   <section class="card next full">
+    <svg class="skyline" viewBox="0 0 160 80" fill="#fff" aria-hidden="true"><rect x="8" y="24" width="9" height="56"/><path d="M12.5 6l6 18h-12z"/><rect x="143" y="24" width="9" height="56"/><path d="M147.5 6l6 18h-12z"/><path d="M38 80V52a42 42 0 0 1 84 0v28z"/><rect x="79" y="0" width="2" height="10"/><rect x="26" y="66" width="108" height="14"/></svg>
     <h2><span id="nextName">الصلاة القادمة</span><small id="cityName"></small></h2>
     <div class="big" id="countdown">--:--:--</div>
     <div class="times" id="times"></div>
