@@ -51,6 +51,13 @@ textarea{resize:vertical;min-height:70px}
 .prog{height:8px;background:var(--accsoft);border-radius:8px;overflow:hidden;margin-top:6px}
 .prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
 .foot{text-align:center;color:var(--mute);font-size:12px;margin-top:18px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;text-align:center}
+.tbl td,.tbl th{padding:6px 4px;border-bottom:1px dashed var(--line);white-space:nowrap}
+.tbl th{color:var(--mute);font-weight:500}
+.dial{width:150px;height:150px;border:2px solid var(--line);border-radius:50%;margin:8px auto;position:relative}
+.arrow{position:absolute;inset:0;transition:transform .2s}
+.arrow b{position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:32px;line-height:1}
+.arrow i{position:absolute;top:42px;left:50%;width:3px;height:33px;margin-left:-1.5px;background:var(--acc);border-radius:2px}
 </style>
 </head>
 <body>
@@ -101,6 +108,28 @@ textarea{resize:vertical;min-height:70px}
     <h2>ملاحظة المساء</h2>
     <textarea id="note" placeholder="ما الذي أنجزته اليوم؟ ما الذي أشكر عليه؟"></textarea>
   </section>
+
+  <section class="card">
+    <h2>ورد القرآن <span class="date" id="qInfo"></span></h2>
+    <div class="row"><span style="flex:1">الهدف اليومي</span><select id="qGoal" style="width:auto"><option value="2">٢ صفحتان (ورقة)</option><option value="5">٥ صفحات</option><option value="10">١٠ صفحات</option><option value="20">٢٠ صفحة (جزء)</option></select></div>
+    <div class="row" style="justify-content:space-between"><button class="btn" id="qMinus" type="button">−</button><span class="total" id="qPages">0</span><button class="btn" id="qPlus" type="button">+</button></div>
+    <div class="prog"><i id="qBar"></i></div>
+    <div class="date" id="qKhatma" style="margin-top:8px"></div>
+  </section>
+
+  <section class="card">
+    <h2>اتجاه القبلة <span class="date" id="qbDeg"></span></h2>
+    <div style="text-align:center">
+      <div class="dial"><div class="arrow" id="qbArrow"><b>🕋</b><i></i></div></div>
+      <button class="btn" id="qbBtn" type="button">تفعيل البوصلة (الجوال)</button>
+      <div class="date" id="qbMsg" style="margin-top:8px">بدون البوصلة: السهم يبيّن الزاوية من الشمال (الشمال = أعلى الشاشة).</div>
+    </div>
+  </section>
+
+  <section class="card full">
+    <h2>آخر ٧ أيام</h2>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>اليوم</th><th>المهام</th><th>الماء</th><th>العادات</th><th>القرآن (صفحات)</th><th>المصروف</th></tr></thead><tbody id="hist"></tbody></table></div>
+  </section>
 </div>
 <div class="foot">أوقات الصلاة تقريبية (طريقة أم القرى) وقد تختلف دقائق عن التقويم الرسمي. بياناتك تُحفظ في متصفحك فقط.</div>
 </div>
@@ -114,7 +143,7 @@ function $(id){return document.getElementById(id)}
 function key(){var n=new Date();return n.getFullYear()+"-"+(n.getMonth()+1)+"-"+n.getDate()}
 var dayKey=key();
 var D=store.get("alyawm:"+dayKey,{tasks:["","",""],done:[0,0,0],cups:0,h:{},exp:[],note:""});
-function save(){store.set("alyawm:"+dayKey,D)}
+function save(){store.set("alyawm:"+dayKey,D);try{renderHist()}catch(e){}}
 
 /* ---------- prayer times ---------- */
 var R=Math.PI/180;
@@ -156,6 +185,7 @@ function renderTimes(){
     return {n:x[0],h:x[1],t:new Date(utc)};
   });
   tick();
+  try{renderQibla()}catch(e){}
 }
 function tick(){
   var now=new Date(), next=null, idx=-1;
@@ -235,7 +265,58 @@ $("eAmt").onkeydown=function(e){if(e.key==="Enter")$("eAdd").click()};
 $("note").value=D.note||"";
 $("note").oninput=function(){D.note=$("note").value;save()};
 
-renderDate();renderTasks();renderHabits();renderExp();renderTimes();
+/* ---------- quran wird ---------- */
+D.q=D.q||0;
+var QG=store.get("alyawm:qgoal",5),QT=store.get("alyawm:qtotal",0);
+$("qGoal").value=String(QG);
+function renderQ(){
+  $("qPages").textContent=D.q;
+  $("qBar").style.width=Math.min(100,D.q/QG*100)+"%";
+  $("qInfo").textContent=D.q+" / "+QG;
+  var cur=QT%604,days=Math.ceil((604-cur)/QG);
+  $("qKhatma").textContent="تقدمك في الختمة: "+cur+" / 604 صفحة، وتكتمل بعد نحو "+days+" يوم بهذا الورد."+(QT>=604?" عدد الختمات: "+Math.floor(QT/604):"");
+}
+function qAdd(d){var n=Math.max(0,D.q+d);d=n-D.q;if(!d)return;D.q=n;QT=Math.max(0,QT+d);store.set("alyawm:qtotal",QT);save();renderQ()}
+$("qPlus").onclick=function(){qAdd(1)};
+$("qMinus").onclick=function(){qAdd(-1)};
+$("qGoal").onchange=function(){QG=+$("qGoal").value;store.set("alyawm:qgoal",QG);renderQ()};
+
+/* ---------- qibla ---------- */
+var heading=null;
+function bearing(){var c=CITIES[cityKey],f1=c[1]*R,f2=21.4225*R,dl=(39.8262-c[2])*R;
+  return ((Math.atan2(Math.sin(dl),Math.cos(f1)*Math.tan(f2)-Math.sin(f1)*Math.cos(dl))/R)+360)%360}
+function rot(){var b=bearing(),a=heading==null?b:b-heading;$("qbArrow").style.transform="rotate("+a+"deg)"}
+function renderQibla(){$("qbDeg").textContent=Math.round(bearing())+"° من الشمال";rot()}
+function onO(e){var h=null;
+  if(typeof e.webkitCompassHeading==="number")h=e.webkitCompassHeading;
+  else if(e.alpha!=null&&(e.absolute||e.type==="deviceorientationabsolute"))h=360-e.alpha;
+  if(h!=null){heading=h;rot();$("qbMsg").textContent="البوصلة تعمل: السهم يشير إلى القبلة من موضع جوالك."}}
+$("qbBtn").onclick=function(){
+  function start(){window.addEventListener("deviceorientationabsolute",onO,true);window.addEventListener("deviceorientation",onO,true);$("qbMsg").textContent="حرّك الجوال قليلًا لمعايرة البوصلة (إن لم تتحرّك فجهازك لا يدعمها)."}
+  try{
+    if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==="function"){
+      DeviceOrientationEvent.requestPermission().then(function(s){if(s==="granted")start();else $("qbMsg").textContent="لم يُسمح باستخدام البوصلة."}).catch(function(){$("qbMsg").textContent="تعذّر تفعيل البوصلة."});
+    }else start();
+  }catch(e){$("qbMsg").textContent="تعذّر تفعيل البوصلة."}
+};
+
+/* ---------- history ---------- */
+function renderHist(){
+  var rows="",n=new Date();
+  for(var i=0;i<7;i++){
+    var d=new Date(n.getFullYear(),n.getMonth(),n.getDate()-i),k=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+    var v=(i===0)?D:store.get("alyawm:"+k,null);
+    var nm=i===0?"اليوم":d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn",{weekday:"short",day:"numeric"});
+    if(!v){rows+='<tr><td>'+nm+'</td><td colspan="5" style="color:var(--mute)">لا بيانات</td></tr>';continue}
+    var t=(v.done||[]).reduce(function(a,b){return a+b},0),h=0,ex=0;
+    ["sport","read","adhkar"].forEach(function(x){if(v.h&&v.h[x])h++});
+    (v.exp||[]).forEach(function(x){ex+=x.a});
+    rows+='<tr><td>'+nm+'</td><td>'+t+'/3</td><td>'+(v.cups||0)+'/8</td><td>'+h+'/3</td><td>'+(v.q||0)+'</td><td>'+Math.round(ex*100)/100+'</td></tr>';
+  }
+  $("hist").innerHTML=rows;
+}
+
+renderDate();renderTasks();renderHabits();renderExp();renderQ();renderHist();renderTimes();
 setInterval(function(){
   if(key()!==dayKey){location.reload();return}
   tick();
